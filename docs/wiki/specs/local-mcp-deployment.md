@@ -31,7 +31,7 @@ Pi 当前通过 stdio 连接一份手工安装的本地副本，进程随每个�
 - `pi mcp list --json` 中 `excalidraw` 的 `state` 为 `connected`，`transport` 为 `http://127.0.0.1:7801/mcp`，工具数 18。
 - `claude mcp list` 输出 `excalidraw ... ✔ Connected`。
 - Codex 与 OpenCode 各跑一次真实工具调用（`codex exec` 与 `opencode run`），日志出现 `excalidraw/excalidraw_list_drawings (completed)` 并返回 `ok:true` 与请求的工作区路径。
-- 服务停止后，能建立连接的客户端报告连接失败；恢复服务后重新连接。
+- 服务停止后，Pi 与 Claude Code 报告连接失败（分别为 `state=failed` 与 `ECONNREFUSED`）；恢复服务后重新连接。
 - 服务单元已 enable，重启用户会话后仍在监听（用 `systemctl --user restart` 复现监听恢复）。
 
 失败边界（必须成立）：
@@ -39,7 +39,7 @@ Pi 当前通过 stdio 连接一份手工安装的本地副本，进程随每个�
 - 请求 `/` 或其他路径不转发到 MCP（返回 404）。
 - `workspace` 指向工作区根之外（如 `/etc`）时返回 `outside the allowed roots` 错误，不写入任何文件。
 - 停止服务后 `pi mcp list` 报连接失败，恢复服务后重新连接。
-- 非回环地址启动且未配置 token 时服务拒绝启动（沿用既有约束，本次不启用非回环监听）。
+- 非回环地址启动且未配置 token 时服务拒绝启动（实测 `--host 0.0.0.0` 输出 `refusing to listen on 0.0.0.0 without --token`）。
 
 ## 设计决策
 

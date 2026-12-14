@@ -153,3 +153,4 @@
 - 验证：`claude mcp list` 返回 `✔ Connected`；`codex exec --sandbox read-only` 与 `opencode run --format json` 各完成一次真实 `excalidraw_list_drawings` 调用，返回 `{"ok":true,"cwd":"/data/f/项目/excalidraw-tools/tmp",...}`；`pi mcp list --json` 仍为 `connected`、18 工具。
 - 实测出两个不可用的验证入口：`opencode mcp list`（含 `--standalone`）对全部 12 个已配置服务返回 `No MCP servers configured`；`claude mcp get` 在未受信任目录显示 `Not checked`。已在页面里更正 OpenCode 的配置路径为 `mcp.servers.excalidraw`（旧页写作 `mcp.excalidraw`）。
 - 切换后仍有 4 个旧 stdio 子进程存活（配置变更前启动的会话），客户端重启后消失。
+- 补测两项边界：`node lib/mcp.js --http --host 0.0.0.0 --port 0` 输出 `refusing to listen on 0.0.0.0 without --token`（非回环必须有 token）；停服务后 `claude mcp list` 返回 `✘ Failed to connect — ECONNREFUSED`，起服务后回到 `✔ Connected`。规格页与部署页的验收写法同步更正。

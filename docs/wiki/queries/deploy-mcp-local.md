@@ -77,6 +77,8 @@ exec "$NODE_BIN" "$HOME/.reachforstar/excalidraw-tools/app/lib/mcp.js" "$@"
 | `systemctl --user restart` 后握手 | 200，服务 `active` 且 `enabled` |
 | `pi mcp list --json` | `state=connected`、`transport=http://127.0.0.1:7801/mcp`、18 个工具 |
 | 停服务后 `pi mcp list --json` | `state=failed`、`errors=fetch failed`、退出码 1；起服务后回到 `connected` |
+| 停服务后 `claude mcp list` | `✘ Failed to connect — ECONNREFUSED`；起服务后 `✔ Connected` |
+| `node lib/mcp.js --http --host 0.0.0.0 --port 0` | 拒绝启动：`refusing to listen on 0.0.0.0 without --token` |
 | `claude mcp list` | `excalidraw: http://127.0.0.1:7801/mcp (HTTP) - ✔ Connected` |
 | `codex exec --sandbox read-only` 调用 `excalidraw_list_drawings` | 日志 `mcp: excalidraw/excalidraw_list_drawings (completed)`，返回 `{"ok":true,"cwd":"/data/f/项目/excalidraw-tools/tmp","count":0}` |
 | `opencode run --format json` 调用同一工具 | `tool 事件: execute status="completed"`，返回同样 JSON；模型在回答里贴出结果 |
