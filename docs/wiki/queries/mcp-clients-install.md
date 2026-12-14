@@ -16,16 +16,16 @@ status: active
 
 ## 结论
 
-本页记录两个时点的接入形态。当前状态（2026-12-14 核对配置文件）：Pi 连接本机常驻 HTTP 服务，其余三个客户端各自以 stdio 启动本机包副本；四种形态共用同一份代码（0.1.1）。
+本页记录两个时点的接入形态。当前状态（2026-12-14）：四个客户端都连接本机常驻服务 `http://127.0.0.1:7801/mcp`，不再各自拉起 stdio 子进程，也不走公网 URL。
 
-| 客户端 | 配置文件 | 当前形态 | 核对方式 |
+| 客户端 | 配置文件 | 当前形态 | 验证结果 |
 | --- | --- | --- | --- |
-| Pi | `~/.pi/agent/mcp.json` | `mcpServers.excalidraw.url = http://127.0.0.1:7801/mcp` | `pi mcp list --json` 返回 `connected`、18 个工具、`transport` 为该 URL |
-| Codex | `~/.codex/config.toml` | `[mcp_servers.excalidraw]` 的 `command = "node"`，`args` 指向 `~/.reachforstar/excalidraw-tools/app/lib/mcp.js`（stdio） | 2026-12-14 读配置核对，未重跑 `codex mcp get` |
-| Claude Code | `~/.claude.json` | 用户级 `mcpServers.excalidraw`，`type = "stdio"`，同一 `lib/mcp.js` 路径 | 2026-12-14 读配置核对，未重跑 `claude mcp list` |
-| OpenCode | `~/.config/opencode/opencode.json` | `mcp.excalidraw`，`type = "local"`，`command` 数组指向同一 `lib/mcp.js` | 2026-12-14 读配置核对，未重跑 `opencode mcp list` |
+| Pi | `~/.pi/agent/mcp.json` | `mcpServers.excalidraw = {"url":"http://127.0.0.1:7801/mcp"}` | `pi mcp list --json`：`connected`、18 个工具、`transport` 为该 URL；停服务后 `failed`，起服务后恢复 |
+| Codex | `~/.codex/config.toml` | `[mcp_servers.excalidraw] url = "http://127.0.0.1:7801/mcp"`，无 `command`/`args` | `codex exec --sandbox read-only` 真实调用 `excalidraw_list_drawings`，返回 `{"ok":true,...}`；`codex mcp list` 只读配置（`enabled`） |
+| Claude Code | `~/.claude.json` | 用户级 `mcpServers.excalidraw = {"type":"http","url":...}` | `claude mcp list`：`excalidraw: http://127.0.0.1:7801/mcp (HTTP) - ✔ Connected` |
+| OpenCode | `~/.config/opencode/opencode.json` | `mcp.servers.excalidraw = {"type":"remote","url":...}` | `opencode run --format json` 真实调用 `excalidraw_list_drawings`，`execute status="completed"` |
 
-本机包副本与 `master`（`f6a7915`）构建产物逐文件比较无差异。常驻服务的部署与端到端验证见 [本地部署 MCP 服务](deploy-mcp-local.md)。
+写入命令与回滚备份见 [本地部署 MCP 服务](deploy-mcp-local.md)；本机包副本与 `master`（`f6a7915`）构建产物逐文件比较无差异，现只被常驻进程加载。
 
 ## 历史记录：2026-10-20 的公网注册
 
@@ -36,6 +36,10 @@ status: active
 ### 远程配置不依赖全局安装（公网 URL 形态）
 
 连接公网服务时不需要在本机安装 `@reachforstar/excalidraw-tools`。当时为验证 Release tarball 做的全局安装已卸载，`excalidraw-mcp` 命令已移除。现行形态相反：stdio 与本机 HTTP 服务都依赖本机包副本及其 `node_modules`。
+
+### 代理与回环地址
+
+连本机 `127.0.0.1:7801` 不经过代理（`localhost`、`127.0.0.1`、`::1` 已在 `NO_PROXY`/`no_proxy` 中）。以下代理处理只对公网 URL 形态必要。
 
 ### 代理会拦截国内端点
 
@@ -58,10 +62,10 @@ status: active
 ```bash
 pi mcp list --json
 claude mcp list
-codex mcp get excalidraw
-opencode mcp list
+codex exec --sandbox read-only "调用 excalidraw_list_drawings，workspace 传一个存在的工作区目录"
+opencode run --format json "调用 excalidraw_list_drawings，workspace 传一个存在的工作区目录"
 ```
 
-`pi mcp list` 与 `claude mcp list` 会实际建立连接；`codex mcp get` 只读取配置；`opencode mcp list` 通过常驻服务查询，需在重启后执行。
+`pi mcp list` 与 `claude mcp list` 会实际建立连接；`codex mcp list`、`codex mcp get` 与 `opencode mcp list` 只读配置（opencode v2.5.0 的 `mcp list` 对全部已配置服务返回 `No MCP servers configured`，不能作为验证手段），Codex 与 OpenCode 需要真实工具调用才能确认。`claude mcp get/list` 在未受信任的目录下不检查状态，需在已信任的目录里跑。
 
 相关：[部署 MCP 到 mcp.togithub.icu](deploy-mcp-togithub.md)、[本地部署 MCP 服务](deploy-mcp-local.md)、[Excalidraw MCP 服务](../entities/excalidraw-mcp-server.md)、[MCP 传输选择](../decisions/mcp-transports.md)。

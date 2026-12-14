@@ -147,3 +147,9 @@
 - `queries/mcp-clients-install.md` 改为区分当前形态与 2026-10 公网注册历史：Pi 走本机 HTTP，其余三个客户端走 stdio 本机包副本；三个 stdio 客户端本次只读配置核对，未重跑客户端连接命令。
 - `queries/deploy-mcp-togithub.md` 与 `entities/excalidraw-mcp-server.md` 补交叉引用；`index.md` 新增 `## 规格 specs` 分类。
 - 遗留：包安装目录与本机服务共用且停留在 0.1.1；`/data/f/项目` 作为唯一工作区根覆盖全部项目；`.agents/` 未加入 `.gitignore`。
+
+## [2026-12-14] chore | Codex、Claude Code、OpenCode 切到本机 MCP 服务
+- 三份配置先备份为 `*.bak-20261214-local-deploy`，再用各客户端官方命令写入 `http://127.0.0.1:7801/mcp`：`codex mcp remove`+`codex mcp add --url`（`[mcp_servers.excalidraw]` 只剩 `url`）；`claude mcp remove -s user`+`claude mcp add -s user -t http`（仍为用户级 `type=http`）；`opencode mcp add --global --url`（`mcp.servers.excalidraw` 由 `type=local`+`command` 改为 `type=remote`+`url`）。逐文件 diff 确认只改了 `excalidraw` 条目。
+- 验证：`claude mcp list` 返回 `✔ Connected`；`codex exec --sandbox read-only` 与 `opencode run --format json` 各完成一次真实 `excalidraw_list_drawings` 调用，返回 `{"ok":true,"cwd":"/data/f/项目/excalidraw-tools/tmp",...}`；`pi mcp list --json` 仍为 `connected`、18 工具。
+- 实测出两个不可用的验证入口：`opencode mcp list`（含 `--standalone`）对全部 12 个已配置服务返回 `No MCP servers configured`；`claude mcp get` 在未受信任目录显示 `Not checked`。已在页面里更正 OpenCode 的配置路径为 `mcp.servers.excalidraw`（旧页写作 `mcp.excalidraw`）。
+- 切换后仍有 4 个旧 stdio 子进程存活（配置变更前启动的会话），客户端重启后消失。

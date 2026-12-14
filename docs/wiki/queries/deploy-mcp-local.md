@@ -12,7 +12,7 @@ status: active
 
 ## 问题
 
-把 MCP 服务以常驻方式部署到本机，Pi 连接该实例，不再依赖公网服务与每个客户端各自拉起的 stdio 子进程。规格见 [本地部署 MCP 服务并切换 Pi 接入](../specs/local-mcp-deployment.md)。
+把 MCP 服务以常驻方式部署到本机，四个客户端（Pi、Codex、Claude Code、OpenCode）均连接该实例，不再依赖公网服务与每个客户端各自拉起的 stdio 子进程。规格见 [本地部署 MCP 服务并切换客户端接入](../specs/local-mcp-deployment.md)。
 
 ## 架构
 
@@ -23,6 +23,7 @@ status: active
 | 包安装目录 | `~/.reachforstar/excalidraw-tools/app` | 0.1.1，已核对 `lib/` 与 `src/` 与 `master`（`f6a7915`）构建产物一致，不重复安装 |
 | 工作区根 | `/data/f/项目` | 唯一根目录，覆盖全部项目；各项目画布仍在 `<项目>/.agents/excalidraw/` |
 | 凭据 | 无 | 回环监听按 [MCP 传输选择](../decisions/mcp-transports.md) 不要求 token |
+| 客户端 | Pi、Codex、Claude Code、OpenCode | 均连 `http://127.0.0.1:7801/mcp`，不再各自起 stdio 子进程 |
 
 `Linger=yes` 已开启，用户会话未登录时服务仍随 user manager 启动。
 
@@ -76,26 +77,34 @@ exec "$NODE_BIN" "$HOME/.reachforstar/excalidraw-tools/app/lib/mcp.js" "$@"
 | `systemctl --user restart` 后握手 | 200，服务 `active` 且 `enabled` |
 | `pi mcp list --json` | `state=connected`、`transport=http://127.0.0.1:7801/mcp`、18 个工具 |
 | 停服务后 `pi mcp list --json` | `state=failed`、`errors=fetch failed`、退出码 1；起服务后回到 `connected` |
+| `claude mcp list` | `excalidraw: http://127.0.0.1:7801/mcp (HTTP) - ✔ Connected` |
+| `codex exec --sandbox read-only` 调用 `excalidraw_list_drawings` | 日志 `mcp: excalidraw/excalidraw_list_drawings (completed)`，返回 `{"ok":true,"cwd":"/data/f/项目/excalidraw-tools/tmp","count":0}` |
+| `opencode run --format json` 调用同一工具 | `tool 事件: execute status="completed"`，返回同样 JSON；模型在回答里贴出结果 |
+| `codex mcp list` / `codex mcp get` | 只读配置：`url = http://127.0.0.1:7801/mcp`、`enabled`、`transport: streamable_http`（`Auth` 列 `Unsupported` 与其他非 OAuth 服务一致） |
+| `opencode mcp list`（含 `--standalone`） | 对全部 12 个已配置服务都返回 `No MCP servers configured`，不能用于验证（opencode v2.5.0） |
 
 端到端脚本用 `@modelcontextprotocol/sdk` 的 `StreamableHTTPClientTransport` 连真实端口，非进程内内存传输。
 
-## Pi 的配置形态
+## 四个客户端的配置形态
 
-`~/.pi/agent/mcp.json` 的 `excalidraw` 条目由 stdio 换为：
+均先备份配置文件，再用客户端官方命令写入（只改 `excalidraw` 条目，其余内容保留）：
 
-```json
-"excalidraw": {
-  "url": "http://127.0.0.1:7801/mcp"
-}
-```
+| 客户端 | 配置文件 | 写入命令 | 结果形态 |
+| --- | --- | --- | --- |
+| Pi | `~/.pi/agent/mcp.json` | `pi mcp add excalidraw --url http://127.0.0.1:7801/mcp` | `mcpServers.excalidraw = {"url":"http://127.0.0.1:7801/mcp"}` |
+| Codex | `~/.codex/config.toml` | `codex mcp remove excalidraw` 后 `codex mcp add excalidraw --url ...` | `[mcp_servers.excalidraw]` 只剩 `url`，无 `command`/`args` |
+| Claude Code | `~/.claude.json` | `claude mcp remove excalidraw -s user` 后 `claude mcp add -s user -t http excalidraw ...` | `mcpServers.excalidraw = {"type":"http","url":...}`（仍为用户级） |
+| OpenCode | `~/.config/opencode/opencode.json` | `opencode mcp add --global --url ... excalidraw` | `mcp.servers.excalidraw` 由 `type=local`+`command` 改为 `type=remote`+`url` |
 
-写入方式用 `pi mcp add excalidraw --url ...`（只替换该条目，保留其他内容）。替换前的文件备份在 `~/.pi/agent/mcp.json.bak-20261214-local-deploy`，回滚时恢复该文件并重载 Pi 会话。
+备份文件：`~/.pi/agent/mcp.json.bak-20261214-local-deploy`、`~/.codex/config.toml.bak-20261214-local-deploy`、`~/.claude.json.bak-20261214-local-deploy`、`~/.config/opencode/opencode.json.bak-20261214-local-deploy`。回滚时逐个恢复对应备份并重载客户端。
 
-Codex、Claude Code、OpenCode 仍各自以 stdio 启动 `app/lib/mcp.js`，未改动。
+改配置后已运行的客户端需要重启或重连才会读新值（Pi 用 `/mcp reconnect excalidraw`）。`127.0.0.1` 与 `localhost` 已在 `NO_PROXY`/`no_proxy` 里，本机代理不会拦截该地址。
 
 ## 与 stdio 接入的行为差异
 
-- stdio 下工作区默认是客户端启动目录，每个项目自动得到自己的画布；常驻 HTTP 下工作区固定在 `--workspace` 列表内，省略 `workspace` 参数时落在首个根目录（本机为 `/data/f/项目`）。要在某个项目里作画，调用时传 `workspace`（绝对路径或相对首个根目录，如 `excalidraw-tools`）。
+四个客户端都不再自带工作区默认值：
+
+- stdio 下工作区默认是客户端启动目录，每个项目自动得到自己的画布；常驻 HTTP 下工作区固定在 `--workspace` 列表内，省略 `workspace` 参数时落在首个根目录（本机为 `/data/f/项目`）。要在某个项目里作画，调用时传 `workspace`（绝对路径或相对首个根目录，如 `excalidraw-tools`）。已跑过的两次真实调用都显式传了 `workspace`。
 - 需要新增根目录时改单元 `ExecStart` 追加 `--workspace`；`--scene` 在多根目录配置下会被拒绝。
 - 一个服务实例可服务多个客户端；元素级读改写仍按场景文件在进程内串行。
 
@@ -109,7 +118,9 @@ systemctl --user restart excalidraw-mcp
 
 ## 遗留问题
 
-- 包安装目录仍是 2026-11-14 的 0.1.1 副本，与服务共用；升级包时需先确认新副本内容，再重启服务。
+- 四个客户端的配置都已指向常驻服务；配置变更前启动的会话仍持有 `app/lib/mcp.js` 的 stdio 子进程（切换后实测到 4 个），客户端重启后才会全部走 HTTP。
+- 包副本停留在 0.1.1（与 `master` 构建产物一致）；升级时需先确认新副本内容一致，再 `systemctl --user restart`。
+- `opencode mcp list` 与 `codex mcp list/get` 均不建立连接；要确认 OpenCode 与 Codex 只能用 `opencode run` / `codex exec` 跑一次真实工具调用（会消耗模型额度）。
 - `/data/f/项目` 作为工作区根，覆盖该目录下全部项目；若需要更细的边界，改为按项目逐个 `--workspace`。
 - 仓库内的项目画布目录 `.agents/` 未加入 `.gitignore`，画布文件会出现在 `git status` 中（本次未处理）。
 
