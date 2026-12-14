@@ -3,7 +3,7 @@ title: Excalidraw MCP 服务
 type: entity
 tags: [mcp, excalidraw, 模块, 工具]
 created: 2026-10-20
-updated: 2026-11-09
+updated: 2026-12-14
 sources: [README.md]
 status: active
 ---
@@ -96,4 +96,4 @@ HTTP 传输：非回环 `--host` 必须配置 `--token`，否则拒绝启动；t
 - 0.1.1：审查修复与 README 完善后的补丁发布；72 项测试通过，Release 资产为 `reachforstar-excalidraw-tools-0.1.1.tgz`。
 测试覆盖：`tests/excalidraw-tools.spec.ts`（插件）、`tests/mcp-server.spec.ts`（内存传输、图形/元素/布局/图片/截图）、`tests/mcp-http.spec.ts`（HTTP、鉴权、限流与 Origin 校验）、`tests/mcp-cli.spec.ts`（参数解析）、`tests/mcp-entry.spec.ts`（符号链接入口识别）、`tests/review-fixes.spec.ts`（并发写、软链接越界、数据完整性回归），共 72 项。
 
-相关：[多图形存储](../decisions/multi-drawing-storage.md)、[元素级工具面](../decisions/canvas-tools-surface.md)、[MCP 传输选择](../decisions/mcp-transports.md)、[导出渲染器选择](../decisions/export-renderer.md)、[SVG 导出透明度与容器标签](../queries/svg-export-opacity-and-labels.md)、[部署 MCP 到 mcp.togithub.icu](../queries/deploy-mcp-togithub.md)。
+相关：[多图形存储](../decisions/multi-drawing-storage.md)、[元素级工具面](../decisions/canvas-tools-surface.md)、[MCP 传输选择](../decisions/mcp-transports.md)、[导出渲染器选择](../decisions/export-renderer.md)、[SVG 导出透明度与容器标签](../queries/svg-export-opacity-and-labels.md)、[部署 MCP 到 mcp.togithub.icu](../queries/deploy-mcp-togithub.md)、[本地部署 MCP 服务](../queries/deploy-mcp-local.md)。

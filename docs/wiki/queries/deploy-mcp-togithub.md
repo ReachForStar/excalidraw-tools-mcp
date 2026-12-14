@@ -3,7 +3,7 @@ title: 部署 MCP 到 mcp.togithub.icu
 type: query
 tags: [部署, mcp, nginx, certbot, 阿里云, systemd]
 created: 2026-10-20
-updated: 2026-11-09
+updated: 2026-12-14
 sources: []
 status: active
 ---
@@ -109,7 +109,7 @@ HTTP 站点把其他请求 301 到 HTTPS；`/.well-known/acme-challenge/` 保留
 
 Token 只存放在服务器 `/etc/excalidraw-mcp.env`，不在 wiki 中记录。轮换 token 时修改该文件并执行 `systemctl restart excalidraw-mcp`。
 
-四个本机客户端的配置路径、代理绕过与验证结果见[在四个客户端注册 Excalidraw MCP](mcp-clients-install.md)。
+四个本机客户端的配置路径、代理绕过与验证结果见[在四个客户端注册 Excalidraw MCP](mcp-clients-install.md)。2026-12-14 起，Pi 改连本机常驻服务（`127.0.0.1:7801`），不再使用本页的公网 URL；本机部署形态见[本地部署 MCP 服务](deploy-mcp-local.md)。
 
 ## 运维命令
 
@@ -139,4 +139,4 @@ certbot renew
 - 工作区保留了验证用文件：`mcp-smoke.png`、`mcp-smoke-shot.png` 与默认画布场景，可按需清理。
 - 服务器只有 1.6 GiB 内存，大图导出可能触发 swap；当前 4 GiB swap 可用。
 
-相关：[Excalidraw MCP 服务](../entities/excalidraw-mcp-server.md)、[MCP 传输选择](../decisions/mcp-transports.md)、[导出渲染器选择](../decisions/export-renderer.md)。
+相关：[Excalidraw MCP 服务](../entities/excalidraw-mcp-server.md)、[MCP 传输选择](../decisions/mcp-transports.md)、[导出渲染器选择](../decisions/export-renderer.md)、[本地部署 MCP 服务](deploy-mcp-local.md)。

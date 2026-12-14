@@ -134,3 +134,16 @@
 - GitHub 设置：仓库描述与 topics（excalidraw、mcp、model-context-protocol 等）、关闭 wiki、启用私密漏洞报告与依赖漏洞提醒、默认工作流权限 `read`；仓库由私有设为公开。
 - 依赖修复：body-parser 2.4.0、fast-uri 3.1.9；新增 `pnpm-workspace.yaml`，把 dsh-workspace 精确锁定的 zod 4.4.3 提升到直接依赖版本。`pnpm audit` 无已知漏洞，Dependabot 告警清零。
 - 验证：本地 typecheck、72 项测试、build、pack 通过；`master`（`2787b6b`）与 `develop`（`c82fb01`）CI 均成功。
+
+## [2026-12-14] chore | 本地部署 MCP 常驻服务并切换 Pi 接入
+- systemd user 服务 `~/.config/systemd/user/excalidraw-mcp.service`：`--http --host 127.0.0.1 --port 7801 --workspace /data/f/项目`，回环监听按既有约束不配 token；`enabled`，`Linger=yes` 已开启。
+- 启动脚本 `~/.local/bin/excalidraw-mcp-local` 取 nvm 中版本最新的 node 再执行包入口，避免单元文件写死 node 路径（本机无 `/usr/bin/node`）。
+- 复用 0.1.1 本机包副本 `~/.reachforstar/excalidraw-tools/app`：先核对 `lib/` 与 `src/` 与 `master`（`f6a7915`）构建产物逐文件无差异，不重复安装 142 MB 依赖。
+- 验证：72 项测试通过；`GET /mcp` 405 且 `allow: POST`、`POST /` 404；`tools/list` 18 个工具；`draw`→`read`→`screenshot` 往返成功（400×120 PNG，本机 Chrome 渲染，落盘在工作区内）；`workspace: "/etc"` 返回 `outside the allowed roots`；`systemctl --user restart` 后握手 200。
+- `~/.pi/agent/mcp.json` 的 `excalidraw` 由 stdio 换为 `url=http://127.0.0.1:7801/mcp`（`pi mcp add` 写入，原文件备份 `mcp.json.bak-20261214-local-deploy`）：`pi mcp list --json` 为 `connected`、18 工具；停服务后 `state=failed`/退出码 1，起服务后恢复 `connected`。Codex、Claude Code、OpenCode 的 stdio 配置未改动。
+
+## [2026-12-14] docs(wiki) | 沉淀本地部署 MCP 服务
+- 新增 `specs/local-mcp-deployment.md`（问题陈述、含失败例子的验收标准、传输与根目录决策、验证方式）与 `queries/deploy-mcp-local.md`（架构、单元与启动脚本内容、验证结果表、运维命令、与 stdio 的工作区行为差异、遗留问题）。
+- `queries/mcp-clients-install.md` 改为区分当前形态与 2026-10 公网注册历史：Pi 走本机 HTTP，其余三个客户端走 stdio 本机包副本；三个 stdio 客户端本次只读配置核对，未重跑客户端连接命令。
+- `queries/deploy-mcp-togithub.md` 与 `entities/excalidraw-mcp-server.md` 补交叉引用；`index.md` 新增 `## 规格 specs` 分类。
+- 遗留：包安装目录与本机服务共用且停留在 0.1.1；`/data/f/项目` 作为唯一工作区根覆盖全部项目；`.agents/` 未加入 `.gitignore`。
